@@ -41,12 +41,12 @@
 | FISH-216-Island-Fish.webp | 섬 물고기 | 노을 바다 | 전설 |
 | FISH-301-Anglerfish.webp | 초롱아귀 | 달빛 심해 | 일반 |
 | FISH-302-Lanternfish.webp | 샛비늘치 | 달빛 심해 | 일반 |
-| FISH-303-Hatchetfish.webp | 도끼고기 | 달빛 심해 | 일반 | 아직 없음
-| FISH-304-Oarfish.webp | 산갈치 | 달빛 심해 | 일반 | 아직 없음
-| FISH-305-Gulper-Eel.webp | 풍선장어 | 달빛 심해 | 일반 | 아직 없음
-| FISH-306-Frilled-Shark.webp | 주름상어 | 달빛 심해 | 일반 | 아직 없음
-| FISH-307-Giant-Squid.webp | 대왕오징어 | 달빛 심해 | 일반 | 아직 없음
-| FISH-308-Goblin-Shark.webp | 마귀상어 | 달빛 심해 | 일반 | 아직 없음
+| FISH-303-Hatchetfish.webp | 도끼고기 | 달빛 심해 | 일반 |
+| FISH-304-Oarfish.webp | 산갈치 | 달빛 심해 | 일반 |
+| FISH-305-Gulper-Eel.webp | 풍선장어 | 달빛 심해 | 일반 |
+| FISH-306-Frilled-Shark.webp | 주름상어 | 달빛 심해 | 일반 |
+| FISH-307-Giant-Squid.webp | 대왕오징어 | 달빛 심해 | 일반 |
+| FISH-308-Goblin-Shark.webp | 마귀상어 | 달빛 심해 | 일반 |
 | FISH-309-Megamouth-Shark.webp | 넓은주둥이상어 | 달빛 심해 | 일반 |
 | FISH-310-Barreleye.webp | 통안어 | 달빛 심해 | 희귀 |
 | FISH-311-Dumbo-Octopus.webp | 덤보문어 | 달빛 심해 | 희귀 |
@@ -55,3 +55,14 @@
 | FISH-314-Terrible-Shark.webp | 괴물 상어 | 달빛 심해 | 희귀 |
 | FISH-315-Kun.webp | 곤 | 달빛 심해 | 전설 |
 | FISH-316-Kraken.webp | 크라켄 | 달빛 심해 | 전설 |
+
+## navigator/ 편린 항해사
+- 파일 이름: `NAV-이름-포즈번호-포즈.webp` (1 기다리기, 2 힘껏 당기기, 3 기뻐하기, 4 아쉬워하기)
+- 같은 항해사의 네 포즈는 크기와 허리·발 위치가 똑같이 맞춰져 있어 바꿔 끼워도 흔들리지 않습니다.
+- 낚싯대는 게임에서 따로 그려 손에 쥐여 줍니다.
+
+| 이름 | 파일 |
+|---|---|
+| 해루 | NAV-Haeroo-1-Wait / 2-Pull / 3-Joy / 4-Sad |
+| 카일 | NAV-Kyle-1-Wait / 2-Pull / 3-Joy / 4-Sad |
+| 유스티나 | NAV-Yustina-1-Wait / 2-Pull / 3-Joy / 4-Sad |
