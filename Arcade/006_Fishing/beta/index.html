@@ -140,6 +140,7 @@ details{margin-top:16px;border-top:2px solid #e8dcc0;padding-top:8px}summary{cur
 <div class="veil hide" id="help"><div class="sheet"><h1 id="hT">월척의 바다</h1><p>좋은 선장은 잘 낚고, 더 잘 골라 싣습니다.</p><dl class="steps">
   <div><dt>시세 보기</dt><dd>우리 반이 어제 많이 판 어종은 싸지고, 적게 판 어종은 비싸져요. 시세를 보고 어느 바다로 나갈지 정하세요.</dd></div>
   <div><dt>낚시</dt><dd>길게 눌러 던지고, <b>느낌표</b>가 뜨면 누르세요. 바늘이 <span class="bl">파란 칸</span>에 있을 때 누르면 끌려오고, <span class="ye">노란 칸</span>은 두 배예요. 떡밥은 30개예요.</dd></div>
+  <div><dt>바다</dt><dd>햇살 연안은 이지, 노을 바다는 하드, 달빛 심해는 익스트림이에요. 어려운 바다일수록 비싼 물고기가 살지만 놓치기 쉬워요. 좋은 낚싯대가 큰 힘이 돼요.</dd></div>
   <div><dt>짐 싣기</dt><dd>배에 실을 수 있는 무게가 정해져 있어요. 마법 어창이 큰 물고기를 줄여 싣지만, 모두 실을 수는 없어요.</dd></div>
   <div><dt>판매</dt><dd>실은 물고기를 어시장에 팔면 골드를 벌고, 그날 항해가 끝나요. 그 전에는 항구에 들러도 떡밥과 물고기가 그대로예요. 전설의 물고기는 팔 수 없고 도감에 이름을 남겨요.</dd></div></dl>
   <div class="row"><button class="go" data-x="help">알겠어요</button></div>
@@ -164,6 +165,7 @@ details{margin-top:16px;border-top:2px solid #e8dcc0;padding-top:8px}summary{cur
 /* 재질: 나무 보드, 양피지, 금테 단추, 이름표 (img/ui) */
 .go,.sub,#bHome,#gear button{background:none;box-shadow:none;border:0 solid transparent;border-image:url(img/ui/btn-gold.webp) 0 60 0 60 fill/0 28px/0 stretch;border-radius:22px;padding:4px 26px 9px;min-height:50px;font-family:Jua,sans-serif;font-weight:400;font-size:20px;color:#4a2300;text-shadow:0 1px 0 rgba(255,255,255,.55);transition:filter .12s}
 .go{font-size:23px;min-height:54px}
+.md{font-style:normal;font-size:.62em;color:#fff;border-radius:9px;padding:2px 9px 3px;vertical-align:.14em;white-space:nowrap;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),0 0 0 1.5px #3a2110}.m1{background:#1b9f8d}.m2{background:#e0611f}.m3{background:#7a2fc0}
 .sub{border-image-source:url(img/ui/btn-blue.webp)}#bHome,#gear #bRank{border-image-source:url(img/ui/btn-red.webp)}
 #gear button{border-image-source:url(img/ui/btn-blue.webp);font-size:19px;padding:4px 24px 9px;min-height:58px;line-height:1.1}#gear #bHelp{border-image-source:url(img/ui/btn-teal.webp)}
 .sub,#bHome,#gear button{color:#fff;-webkit-text-stroke:3px rgba(6,28,58,.85);paint-order:stroke fill;text-shadow:none}#bHome,#gear #bRank{-webkit-text-stroke-color:rgba(80,12,6,.9)}.sub:disabled{-webkit-text-stroke:0}#gear small{-webkit-text-stroke:2.5px rgba(6,28,58,.85)}#gear #bRank{background:none;color:#fff}
@@ -205,8 +207,8 @@ details{margin-top:16px;border-top:2px solid #e8dcc0;padding-top:8px}summary{cur
 .sea{background:linear-gradient(#fffef8,#f7e6c0);border:3px solid #6b3f18;box-shadow:inset 0 0 0 2px #e2b45a}.inf{border:0;border-image:none}#gear button{padding:4px 12px 9px;font-size:17px}#bHome{padding:2px 20px 7px;min-height:42px}}
 @media(max-width:640px){#pBar{grid-template-columns:minmax(0,1fr) auto}#mini{grid-template-columns:96px auto}#mini img{width:96px}}
 </style>
-<div class="veil hide" id="rank"><div class="sheet"><h2>공인 도전</h2><p>누구나 같은 조건으로 15마리에 도전해요. 낚은 물고기 점수를 모두 더해 순위를 정해요.</p><dl class="steps"><div><dt>조건</dt><dd>모두 참나무 낚싯대를 쓰고, 항해사 능력은 적용되지 않아요.</dd></div><div><dt>물고기</dt><dd>누구에게나 일반 11마리, 희귀 3마리, 전설 1마리가 찾아와요. 순서만 달라요.</dd></div><div><dt>점수</dt><dd>희귀도 점수에 크기를 곱해요. 일반 100~200점, 희귀 400점, 전설 1,000점이 크기에 따라 0.7~1.3배가 돼요.</dd></div><div><dt>크기</dt><dd>노란 칸을 많이 맞히고 빨리 끌어올릴수록 커져요. 운이 아니라 솜씨예요.</dd></div></dl><p id="rBest"></p><div class="row"><button class="go" id="rGo">도전 시작</button><button class="sub" data-x="rank">나중에</button></div></div></div>
+<div class="veil hide" id="rank"><div class="sheet"><h2>공인 도전</h2><p>누구나 같은 조건으로 15마리에 도전해요. 낚은 물고기 점수를 모두 더해 순위를 정해요.</p><dl class="steps"><div><dt>조건</dt><dd>모두 참나무 낚싯대를 쓰고, 항해사 능력은 적용되지 않아요.</dd></div><div><dt>물고기</dt><dd>누구에게나 일반 11마리, 희귀 3마리, 전설 1마리가 찾아와요. 순서만 달라요. 햇살 연안에서 시작해 뒤로 갈수록 어려운 바다로 나가요.</dd></div><div><dt>점수</dt><dd>희귀도 점수에 크기를 곱해요. 일반 100~200점, 희귀 400점, 전설 1,000점이 크기에 따라 0.7~1.3배가 돼요.</dd></div><div><dt>크기</dt><dd>노란 칸을 많이 맞히고 빨리 끌어올릴수록 커져요. 운이 아니라 솜씨예요.</dd></div></dl><p id="rBest"></p><div class="row"><button class="go" id="rGo">도전 시작</button><button class="sub" data-x="rank">나중에</button></div></div></div>
 <div class="veil hide" id="rEnd"><div class="sheet"><h2 id="rH"></h2><div id="rBig" class="jua big"></div><div id="rList"></div><div class="row"><button class="go" id="rAgain">다시 도전</button><button class="sub" data-x="rEnd">항구로</button></div></div></div>
-<script src="engine.js"></script><script src="art.js"></script><script src="scene.js"></script><script src="market.js"></script><script src="fish-thumb.js"></script><script src="nav-pose.js"></script><script src="game.js"></script><script src="fish-full.js" async></script>
+<script src="engine.js?v=2"></script><script src="art.js?v=2"></script><script src="scene.js?v=2"></script><script src="market.js?v=2"></script><script src="fish-thumb.js?v=2"></script><script src="nav-pose.js?v=2"></script><script src="game.js?v=2"></script><script src="fish-full.js?v=2" async></script>
 </body>
 </html>

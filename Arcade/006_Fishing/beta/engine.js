@@ -67,7 +67,13 @@
     a: { dist: 120, sp: 78, pts: 100 }, b: { dist: 175, sp: 86, pts: 150 }, c: { dist: 240, sp: 94, pts: 200 },
     r: { dist: 340, sp: 100, pts: 400 }, L: { dist: 460, sp: 106, pts: 1000 },
   };
-  const ZDIST = [0, 100, 112, 125]; // 구역별 거리(%)
+  // 바다별 난이도. sp 바늘 빠르기(%), dist 거리(%), blue·yel 칸 넓이(%), life 칸이 머무는 시간(%), miss 빗나갈 때 잃는 틱,
+  // dy·db 노란·파란 칸이 1틱에 움직이는 거리, react 입질에 반응할 시간(ms), fake 헛입질 최대 횟수, com 일반 물고기 방해 [종류 수, 첫 시각, 간격], rare·leg 희귀·전설 방해
+  const MODE = [null,
+    { n: '이지',     sp: 100, dist: 100, blue: 100, yel: 100, life: 100, miss: 80,  dy: 0,  db: 0, react: 1500, fake: 1, com: null,         rare: [2, 300, 560], leg: [4, 230, 430] },
+    { n: '하드',     sp: 130, dist: 120, blue: 80,  yel: 84,  life: 88,  miss: 110, dy: 9,  db: 0, react: 1100, fake: 2, com: [1, 380, 640], rare: [3, 240, 460], leg: [5, 200, 400] },
+    { n: '익스트림', sp: 156, dist: 128, blue: 68,  yel: 74,  life: 80,  miss: 130, dy: 15, db: 8, react: 850,  fake: 3, com: [2, 260, 500], rare: [4, 200, 400], leg: [5, 160, 380] },
+  ];
   const BASE = { ms: 21000, pull: 26, blue: 1900, yel: 620, blueLife: 520, yelLife: 650, miss: 80, vanish: 60, cool: 12, combo: 10, comboMax: 5 };
 
   // 낚싯대: ms 버티는 시간, pull 당기는 힘(%), blue·yel 칸 넓이(%), luck 희귀 확률 가산(천분율), leg 전설 가산(천분율), big 큰 크기
@@ -108,22 +114,22 @@
     for (let i = 0; i < tries; i++) q = Math.max(q, idiv(r(1001) + r(1001), 2));
     q = Math.min(1000, q + idiv(o.power, 2));
     // 방해 기술: 희귀는 2종류를 번갈아, 전설은 여러 종류를 더 자주
-    const sk = [];
-    if (g === 'r' || g === 'L') {
+    const sk = [], M = MODE[z], C = g === 'r' ? M.rare : g === 'L' ? M.leg : M.com;
+    if (C) {
       const bag = SKILLS.slice(); for (let i = 4; i > 0; i--) { const j = r(i + 1), t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
-      const kinds = bag.slice(0, g === 'r' ? 2 : 4), gap = g === 'r' ? 560 : 430;
-      for (let at = g === 'r' ? 300 : 230, i = 0; at < 4000; at += gap, i++) sk.push({ t: kinds[i % kinds.length], at, end: at + SKD[kinds[i % kinds.length]], x: [r(2600) + 300, r(2600) + 3600, r(2400) + 6900], tap: 0 });
+      const kinds = bag.slice(0, C[0]);
+      for (let at = C[1], i = 0; at < 4000; at += C[2], i++) sk.push({ t: kinds[i % kinds.length], at, end: at + SKD[kinds[i % kinds.length]], x: [r(2600) + 300, r(2600) + 3600, r(2400) + 6900], tap: 0 });
     }
     return {
-      secret: { k, q, g }, wait: 900 + r(1700) - nav.wait, fakes: r(2),
-      fight: { seed: r(2147483647) + 1, rod: o.rod, nav: o.nav || 'crew', dist: idiv(CLS[g].dist * ZDIST[z], 100), sp: CLS[g].sp, sk },
+      secret: { k, q, g }, wait: 900 + r(1700) - nav.wait, fakes: r(M.fake + 1),
+      fight: { seed: r(2147483647) + 1, rod: o.rod, nav: o.nav || 'crew', z, dist: idiv(CLS[g].dist * M.dist, 100), sp: idiv(CLS[g].sp * M.sp, 100), sk },
     };
   }
 
   // ── 끌어오기
   function start(f) {
-    const rod = RODS[f.rod], r = rng(f.seed);
-    const s = { f, r, tick: 0, end: idiv(BASE.ms + rod.ms + NAV[f.nav || 'crew'].ms, TICK), lost: 0, ph: r(2 * G), dist: f.dist, blueW: idiv(BASE.blue * rod.blue, 100), yelW: idiv(BASE.yel * rod.yel, 100),
+    const rod = RODS[f.rod], r = rng(f.seed), M = MODE[f.z];
+    const s = { f, r, tick: 0, end: idiv(BASE.ms + rod.ms + NAV[f.nav || 'crew'].ms, TICK), lost: 0, ph: r(2 * G), dist: f.dist, M, miss: M.miss, blueLife: idiv(BASE.blueLife * M.life, 100), yelLife: idiv(BASE.yelLife * M.life, 100), blueW: idiv(BASE.blue * rod.blue * M.blue, 10000), yelW: idiv(BASE.yel * rod.yel * M.yel, 10000),
       pull: idiv(BASE.pull * rod.pull, 10), left10: f.dist * 10, blue: null, yel: null, combo: 0, last: -99, over: null, log: [], hits: 0, yh: 0, sk: f.sk.map((x) => Object.assign({}, x)), ev: [] };
     placeB(s); placeY(s); return s;
   }
@@ -131,17 +137,18 @@
   function place(s, w, other) { // 바늘과 다른 칸에서 떨어진 자리
     let x = 0; for (let i = 0; i < 12; i++) { x = s.r(G - w); const c = x + idiv(w, 2), n = pos(s); if (Math.abs(c - n) > 1500 && (!other || x + w < other.x - 150 || x > other.x + other.w0 + 150)) break; } return x;
   }
-  function placeB(s) { s.blue = { x: place(s, s.blueW, s.yel), w0: s.blueW, born: s.tick }; }
-  function placeY(s) { s.yel = { x: place(s, s.yelW, s.blue), w0: s.yelW, born: s.tick }; }
-  const blueNow = (s) => { const b = s.blue, w = Math.max(0, idiv(b.w0 * (BASE.blueLife - (s.tick - b.born)), BASE.blueLife)); return { x: b.x + idiv(b.w0 - w, 2), w }; };
+  function placeB(s) { s.blue = { x: place(s, s.blueW, s.yel), w0: s.blueW, born: s.tick, v: s.M.db ? (s.r(2) ? 1 : -1) * s.M.db : 0 }; }
+  function placeY(s) { s.yel = { x: place(s, s.yelW, s.blue), w0: s.yelW, born: s.tick, v: s.M.dy ? (s.r(2) ? 1 : -1) * s.M.dy : 0 }; }
+  const blueNow = (s) => { const b = s.blue, w = Math.max(0, idiv(b.w0 * (s.blueLife - (s.tick - b.born)), s.blueLife)); return { x: b.x + idiv(b.w0 - w, 2), w }; };
   const active = (s, t) => s.sk.find((k) => k.t === t && s.tick >= k.at && s.tick < k.end && !(k.t === 'ice' && k.tap >= 3));
   const left = (s) => Math.max(0, s.end - s.lost - s.tick); // 남은 틱
 
+  const drift = (b) => { if (!b.v) return; b.x += b.v; if (b.x < 0 || b.x > G - b.w0) { b.v = -b.v; b.x += 2 * b.v; } }; // 칸이 좌우로 움직인다
   function step(s) {
-    s.tick++;
+    s.tick++; drift(s.blue); drift(s.yel);
     if (!active(s, 'ice')) { const v = active(s, 'swirl') ? idiv(s.f.sp * 180, 100) : s.f.sp; s.ph = (s.ph + v) % (2 * G); }
-    if (s.tick - s.blue.born >= BASE.blueLife) { s.lost += BASE.vanish; s.combo = 0; s.ev.push('vanish'); placeB(s); }
-    if (s.tick - s.yel.born >= BASE.yelLife) placeY(s);
+    if (s.tick - s.blue.born >= s.blueLife) { s.lost += BASE.vanish; s.combo = 0; s.ev.push('vanish'); placeB(s); }
+    if (s.tick - s.yel.born >= s.yelLife) placeY(s);
     if (left(s) <= 0) s.over = 'TIME';
   }
   function advance(s, tick) { while (!s.over && s.tick < tick) step(s); }
@@ -151,9 +158,9 @@
     s.last = s.tick; s.log.push(tick);
     const ice = active(s, 'ice'); if (ice) { ice.tap++; return 'ice'; }
     const p = pos(s), clam = active(s, 'clam');
-    if (clam && clam.x.some((x) => p >= x && p <= x + 850)) { s.lost += idiv(BASE.miss, 2); s.combo = 0; return 'block'; }
+    if (clam && clam.x.some((x) => p >= x && p <= x + 850)) { s.lost += idiv(s.miss, 2); s.combo = 0; return 'block'; }
     const b = blueNow(s), y = s.yel, inY = p >= y.x && p <= y.x + y.w0, inB = p >= b.x && p <= b.x + b.w;
-    if (!inY && !inB) { s.lost += BASE.miss; s.combo = 0; if (left(s) <= 0) s.over = 'TIME'; return 'miss'; }
+    if (!inY && !inB) { s.lost += s.miss; s.combo = 0; if (left(s) <= 0) s.over = 'TIME'; return 'miss'; }
     const amt = idiv(s.pull * (inY ? 2 : 1) * (100 + BASE.combo * Math.min(s.combo, BASE.comboMax)), 100);
     s.left10 = Math.max(0, s.left10 - amt); s.amt = amt; s.combo++; s.hits++; if (inY) s.yh++;
     if (s.left10 === 0) s.over = 'CATCH'; else if (inY) placeY(s); else placeB(s);
@@ -169,7 +176,7 @@
   // 공인 도전: 15마리. 등급 구성은 모두 같고(일반 11, 희귀 3, 전설 1) 순서만 다르다
   function challenge(seed) {
     const r = rng(seed), out = [];
-    for (const [z, gs] of [[1, ['a', 'a', 'b', 'c', 'r']], [2, ['a', 'b', 'c', 'c', 'r']], [3, ['b', 'b', 'c', 'r', 'L']]]) {
+    for (const [z, gs] of [[1, ['a', 'b', 'c', 'r', 'L']], [2, ['a', 'b', 'c', 'c', 'r']], [3, ['a', 'b', 'b', 'c', 'r']]]) {
       const a = gs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = r(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; }
       for (const g of a) out.push({ spot: z, grade: g, seed: r(2147483647) + 1 });
     }
@@ -177,6 +184,6 @@
   }
   const score = (g, q) => idiv(CLS[g].pts * (700 + idiv(q * 6, 10)), 1000); // 희귀도 점수 × 크기 배율(0.7~1.3)
 
-  const api = { G, TICK, LIST, SP, POOL, GRADE, SPOTS, CLS, RODS, NAV, ODDS, SKN, BASE, rng, cast, start, advance, tap, replay, pos, blueNow, active, left, challenge, score, skill, finalQ, sizeOf, idiv };
+  const api = { G, TICK, LIST, SP, POOL, GRADE, MODE, SPOTS, CLS, RODS, NAV, ODDS, SKN, BASE, rng, cast, start, advance, tap, replay, pos, blueNow, active, left, challenge, score, skill, finalQ, sizeOf, idiv };
   if (typeof module !== 'undefined') module.exports = api; else root.Fish = api;
 })(typeof self !== 'undefined' ? self : this);

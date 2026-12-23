@@ -22,7 +22,8 @@
   };
   const mult = (q) => 650 + idiv(q * 7, 10);                               // 크기 배율 0.65~1.35 (천분율)
   const weight = (k, q) => Math.max(1, idiv(T[k][0] * mult(q) + 500, 1000));
-  const value = (k, q, idx) => Math.max(1, idiv(T[k][1] * mult(q) * idx[k] * RATE + 5000000, 10000000)); // 기준값 × 크기 × 시세(%) × 전체 조절 값(%)
+  const ZV = [0, 92, 132, 178]; // 바다별 값(%). 어려운 바다일수록 비싸다
+  const value = (k, q, idx) => Math.max(1, idiv(T[k][1] * mult(q) * idx[k] * idiv(RATE * ZV[E.SP[k].z], 10) + 50000000, 100000000)); // 기준값 × 크기 × 시세(%) × 전체 조절 값(%)
   const fresh = () => { const o = {}; for (const k of KEYS) o[k] = 100; return o; };
 
   // 가장 비싸게 싣는 조합 (배낭 문제). fish: [{w, v}]
@@ -47,17 +48,17 @@
   }
 
   // 시제품용 가상 급우 22명의 하루 (본편에서는 실제 우리 반의 판매가 들어간다)
-  const CATCH = { a: .97, b: .86, c: .7, r: .36 };
+  const CATCH = [null, { a: .97, b: .9, c: .75, r: .4 }, { a: .75, b: .6, c: .42, r: .13 }, { a: .45, b: .25, c: .14, r: .03 }]; // 바다별 낚는 비율
   function crowd(idx, r, n = 22) {
     const sold = {}, avgOf = (z) => { const ks = KEYS.filter((k) => E.SP[k].z === z); return ks.reduce((a, k) => a + T[k][1] * idx[k] / T[k][0], 0) / ks.length; };
-    const ev = [0, avgOf(1), avgOf(2) * 1.02, avgOf(3)];
+    const ev = [0, avgOf(1), avgOf(2) * 1.08, avgOf(3) * .8]; // 어려운 바다는 실력에 자신 있는 사람만 간다
     for (let i = 0; i < n; i++) {
       let z = 1; for (let j = 2; j <= 3; j++) if (ev[j] * (90 + r(21)) > ev[z] * (90 + r(21))) z = j; if (r(100) < 25) z = 1 + r(3);
-      const c = []; for (let j = 0; j < 30; j++) { const u = r(1000), v = r(100), g = u < 190 ? 'r' : v < 42 ? 'a' : v < 75 ? 'b' : 'c'; if (r(100) >= CATCH[g] * 100) continue; const p = E.POOL[z + g], k = p[r(p.length)], q = idiv(r(1001) + r(1001), 2); c.push({ k, w: weight(k, q), v: value(k, q, idx) }); }
+      const c = []; for (let j = 0; j < 30; j++) { const u = r(1000), v = r(100), g = u < 190 ? 'r' : v < 42 ? 'a' : v < 75 ? 'b' : 'c'; if (r(100) >= CATCH[z][g] * 100) continue; const p = E.POOL[z + g], k = p[r(p.length)], q = idiv(r(1001) + r(1001), 2); c.push({ k, w: weight(k, q), v: value(k, q, idx) }); }
       c.sort((a, b) => b.v / b.w - a.v / a.w); let w = 0; for (const f of c) if (w + f.w <= 150) { w += f.w; sold[f.k] = (sold[f.k] || 0) + f.w; }
     }
     return sold;
   }
-  const api = { T, KEYS, BOATS, weight, value, fresh, best, next, crowd, mult, RATE };
+  const api = { T, KEYS, BOATS, weight, value, fresh, best, next, crowd, mult, RATE, ZV };
   if (typeof module !== 'undefined') module.exports = api; else root.Market = api;
 })(typeof self !== 'undefined' ? self : this);
