@@ -66,3 +66,17 @@
 | 해루 | NAV-Haeroo-1-Wait / 2-Pull / 3-Joy / 4-Sad |
 | 카일 | NAV-Kyle-1-Wait / 2-Pull / 3-Joy / 4-Sad |
 | 유스티나 | NAV-Yustina-1-Wait / 2-Pull / 3-Joy / 4-Sad |
+
+## boat/ 배
+- `BOAT-1-Rowboat` 조각배, `BOAT-2-Sailboat` 돛단배, `BOAT-3-Fishing-Boat` 고기잡이배, `BOAT-4-Star-Galleon` 별바다 범선
+- 투명 배경, 뱃머리가 왼쪽입니다. 항해사를 가운데 태우고 난간 아래쪽을 한 번 더 그려 다리를 가립니다.
+
+## rod/ 낚싯대
+- `ROD-1-Oak` 참나무, `ROD-2-Wind` 강바람, `ROD-3-Starlight` 샛별, `ROD-4-Moonlight` 월광, `ROD-5-Dragon-King` 용왕의 낚싯대
+- 모두 1000x150이고 손잡이 끝과 낚싯대 끝의 위치가 같아서, 다른 낚싯대로 바꿔도 어긋나지 않습니다.
+
+## icon/ 아이콘 (256x256)
+- `ICON-1-Bait` 떡밥, `ICON-2-Cargo` 어창, `ICON-3-Market` 시세, `ICON-4-Departure` 출항, `ICON-5-Fish-Book` 어종 도감, `ICON-6-Trophy` 공인 도전
+
+## bg/ 배경 (1672x941)
+- `BG-1-Sunny-Coast` 햇살 연안, `BG-2-Sunset-Sea` 노을 바다, `BG-3-Moonlit-Deep` 달빛 심해, `BG-Harbor` 항구 어시장, `BG-Voyage-Map` 항해 지도
