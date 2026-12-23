@@ -63,6 +63,7 @@
 
 | 이름 | 파일 |
 |---|---|
+| 초보 낚시꾼 (편린이 없는 학생의 기본 캐릭터) | NAV-Rookie-1-Wait / 2-Pull / 3-Joy / 4-Sad |
 | 해루 | NAV-Haeroo-1-Wait / 2-Pull / 3-Joy / 4-Sad |
 | 카일 | NAV-Kyle-1-Wait / 2-Pull / 3-Joy / 4-Sad |
 | 유스티나 | NAV-Yustina-1-Wait / 2-Pull / 3-Joy / 4-Sad |
