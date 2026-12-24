@@ -10,9 +10,10 @@ const jo = (s, a, b) => s + (((s.charCodeAt(s.length - 1) - 44032) % 28) ? a : b
 const KEY = 'bigcatch-voyage-1';
 function fresh() {
   let idx = M.fresh(), hot = {}; const r = E.rng(seed()); let prev = idx; for (let i = 0; i < 6; i++) { prev = idx; const n = M.next(idx, hot, M.crowd(idx, r), r); idx = n.idx; hot = n.hot; } // 며칠 지난 시장에서 시작
-  return { day: 1, gold: 500, own: ['oak'], rod: 'oak', boats: ['row'], boat: 'row', nav: 'crew', frag: [], col: {}, log: [], stat: {}, idx, prev, hot, voy: null, done: false, sold: {}, best: 0, seen: 0 };
+  return { day: 1, gold: 500, own: self.BETA_ALL ? Object.keys(E.RODS) : ['oak'], rod: 'oak', boats: self.BETA_ALL ? Object.keys(M.BOATS) : ['row'], boat: 'row', nav: 'crew', frag: [], col: {}, log: [], stat: {}, idx, prev, hot, voy: null, done: false, sold: {}, best: 0, seen: 0 };
 }
 let sv = null; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.idx && o.col && Array.isArray(o.own)) sv = Object.assign(fresh(), o); } catch (e) {} if (!sv) sv = fresh();
+if (self.BETA_ALL) { sv.own = Object.keys(E.RODS); sv.boats = Object.keys(M.BOATS); } // 베타 테스트: 배와 낚싯대 모두 해금
 const hasNav = (k) => k === 'crew' || sv.frag.includes(k); if (!hasNav(sv.nav)) sv.nav = 'crew'; // 항해사는 그 편린을 가진 학생만
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch (e) {} };
 const rec = (k) => (sv.col[k] && sv.col[k].q !== undefined ? sv.col[k] : null), found = (z) => KS.filter((k) => rec(k) && (!z || E.SP[k].z === z)), cap = () => M.BOATS[sv.boat].cap;
