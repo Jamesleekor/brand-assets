@@ -10,13 +10,15 @@ const jo = (s, a, b) => s + (((s.charCodeAt(s.length - 1) - 44032) % 28) ? a : b
 const KEY = 'bigcatch-voyage-1';
 function fresh() {
   let idx = M.fresh(), hot = {}; const r = E.rng(seed()); let prev = idx; for (let i = 0; i < 6; i++) { prev = idx; const n = M.next(idx, hot, M.crowd(idx, r), r); idx = n.idx; hot = n.hot; } // 며칠 지난 시장에서 시작
-  return { day: 1, gold: 500, own: self.BETA_ALL ? Object.keys(E.RODS) : ['oak'], rod: 'oak', boats: self.BETA_ALL ? Object.keys(M.BOATS) : ['row'], boat: 'row', nav: 'crew', frag: self.BETA_ALL ? ['kyle', 'haeroo', 'yustina'] : [], col: {}, log: [], stat: {}, idx, prev, hot, voy: null, done: false, sold: {}, best: 0, seen: 0 };
+  return { day: 1, gold: 500, own: self.BETA_ALL ? Object.keys(E.RODS) : ['oak'], rod: 'oak', boats: self.BETA_ALL ? Object.keys(M.BOATS) : ['row'], boat: 'row', nav: 'crew', frag: self.BETA_ALL ? ['kyle', 'haeroo', 'yustina'] : [], col: {}, log: [], stat: {}, idx, prev, hot, voy: null, done: false, sold: {}, top: null, seen: 0 };
 }
 let sv = null; try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.idx && o.col && Array.isArray(o.own)) sv = Object.assign(fresh(), o); } catch (e) {} if (!sv) sv = fresh();
 if (self.BETA_ALL) { sv.own = Object.keys(E.RODS); sv.boats = Object.keys(M.BOATS); sv.frag = ['kyle', 'haeroo', 'yustina']; } // 베타 테스트: 배와 낚싯대 모두 해금
 const hasNav = (k) => k === 'crew' || sv.frag.includes(k); if (!hasNav(sv.nav)) sv.nav = 'crew'; // 항해사는 그 편린을 가진 학생만
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch (e) {} };
 const rec = (k) => (sv.col[k] && sv.col[k].q !== undefined ? sv.col[k] : null), found = (z) => KS.filter((k) => rec(k) && (!z || E.SP[k].z === z)), cap = () => M.BOATS[sv.boat].cap;
+// 출항료: 바다에 새로 들어갈 때마다 낸다. 항구에 들렀다가 같은 바다로 돌아가면 내지 않는다
+// 햇살 연안은 골드가 모자라도 있는 만큼만 내고 나갈 수 있다 (0골드인 학생도 언제나 낚시할 수 있게)
 const fee = (z) => Math.round(E.SPOTS[z].fee * E.NAV[sv.nav].fee / 100);
 
 // ── 그림 준비
@@ -44,15 +46,16 @@ const UI = {}; for (const n of ['gauge', 'needle', 'timer', 'bob', 'bang', 'mark
 // ── 진행
 let mode = 'port', t0 = 0, T = 0, power = 0, cur = null, fight = null, ch = null, fx = [], drops = [], bob = { x: 0, y: 0 }, tug = 0, flash = 0, shake = 0, bitAt = 0, joy = 0, lastSay = '';
 const say = (s) => { if (s === lastSay) return; lastSay = s; $('say').textContent = s; show('say', !!s); };
-const spot = () => (ch ? ch.list[Math.min(ch.i, 14)].spot : sv.voy ? sv.voy.sea : 0), rod = () => (ch ? 'oak' : sv.rod), nav = () => (ch ? 'crew' : sv.nav);
+const spot = () => (ch ? ch.z : sv.voy ? sv.voy.sea : 0), rod = () => (ch ? E.CH.rod : sv.rod), nav = () => (ch ? 'crew' : sv.nav);
 const set = (m) => { mode = m; t0 = performance.now(); if (m === 'idle') { cur = fight = null; idleSay(); } ui(); };
-const idleSay = () => say(ch ? `${ch.i + 1}번째 도전, 지금 ${fmt(ch.total)}점. 길게 눌러 던지세요` : sv.voy.bait === BAIT && sv.voy.sea > 1 ? ['', '', '하드 모드! 바늘이 빠르고 노란 칸이 움직여요', '익스트림 모드! 두 칸이 모두 움직이고 방해가 쏟아져요'][sv.voy.sea] : sv.voy.bait ? '화면을 길게 눌러 떡밥을 던지세요' : (sv.voy.fish.length ? '떡밥을 다 썼어요. 화면을 누르면 짐을 실으러 가요!' : '떡밥을 다 썼어요. 화면을 누르면 항구로 가요'));
+let landed = false; // 바다에 막 도착했는가
+const idleSay = () => say(ch ? `떡밥 ${E.CH.n - ch.i}개 남음, 지금 ${fmt(ch.total)}점. 길게 눌러 던지세요` : landed && sv.voy.bait && sv.voy.sea > 1 ? ['', '', '하드 모드! 바늘이 빠르고 노란 칸이 움직여요', '익스트림 모드! 두 칸이 모두 움직이고 방해가 쏟아져요'][sv.voy.sea] : sv.voy.bait ? '화면을 길게 눌러 떡밥을 던지세요' : (sv.voy.fish.length ? '떡밥을 다 썼어요. 화면을 누르면 짐을 실으러 가요!' : '떡밥을 다 썼어요. 화면을 누르면 항구로 가요'));
 const paused = () => ['help', 'shop', 'col', 'rank', 'rEnd', 'reveal', 'pack', 'sold'].some((i) => !$(i).classList.contains('hide'));
 const tot = () => sv.voy.fish.reduce((a, f) => a + M.weight(f.k, f.q), 0);
 function ui() {
   const port = mode === 'port'; show('port', port); if (port) { say(''); show('mini', 0); }
   $('pWhere').textContent = ch ? `공인 도전 · ${E.SPOTS[spot()].n}` : port ? `${sv.day}일째 아침` : E.SPOTS[spot()].n;
-  $('p1').innerHTML = ch ? `남은 도전 <b>${15 - ch.i}</b>` : port ? `${ic('book')}어종 <b>${found().length}/${TOTAL}</b>` : `${ic('bait')}떡밥 <b>${sv.voy.bait}</b>`;
+  $('p1').innerHTML = ch ? `${ic('bait')}떡밥 <b>${E.CH.n - ch.i}</b>` : port ? `${ic('book')}어종 <b>${found().length}/${TOTAL}</b>` : `${ic('bait')}떡밥 <b>${sv.voy.bait}</b>`;
   $('p2').innerHTML = ch ? `${ic('trophy')}점수 <b>${fmt(ch.total)}</b>` : port ? `골드 <b>${fmt(sv.gold)}</b>` : `${ic('cargo')}어창 <b>${sv.voy.fish.length}마리</b> ${kg(tot())}`;
   show('bHome', mode === 'idle' && !ch);
 }
@@ -65,9 +68,9 @@ function press() {
 }
 function release() {
   if (mode !== 'charge') return; power = pw(performance.now() - t0); if (performance.now() - t0 < 160) { set('idle'); say('길게 눌러 힘을 모으세요'); return; }
-  const slot = ch && ch.list[ch.i]; cur = E.cast(slot ? slot.seed : seed(), { spot: spot(), rod: rod(), nav: nav(), power, grade: slot ? slot.grade : null });
+  const slot = ch && ch.list[ch.i]; cur = E.cast(slot ? slot.seed : seed(), { spot: spot(), rod: rod(), nav: nav(), power, grade: null });
   pre[cur.secret.k] = pre[cur.secret.k] || Object.assign(new Image(), { src: full(cur.secret.k) }); // 공개 순간 바로 보이도록 미리 받기
-  if (!ch) { sv.voy.bait--; save(); } set('fly'); say(power >= 90 ? '완벽한 던지기!' : '');
+  if (!ch) { sv.voy.bait--; landed = false; save(); } set('fly'); say(power >= 90 ? '완벽한 던지기!' : '');
 }
 const pw = (ms) => { const u = (ms / 700) % 2; return Math.round((u < 1 ? u : 2 - u) * 100); };
 // 누름은 마지막으로 그린 화면(fight.tick)을 기준으로 판정한다. 느린 컴퓨터에서도 보이는 대로 맞는다
@@ -82,7 +85,7 @@ function burst(x, y, n) { for (let i = 0; i < n; i++) { const a = -Math.PI * (.1
 
 function endFight() {
   const ok = fight.over === 'CATCH', s = cur.secret, sp = E.SP[s.k], g = E.GRADE[s.g], q = E.finalQ(s.q, fight, !!ch);
-  if (ch) { const pt = ok ? E.score(s.g, q) : 0; ch.total += pt; ch.log.push({ k: s.k, ok, pt, q }); ch.i++; }
+  if (ch) { const pt = ok ? E.score(s.k) : 0; ch.total += pt; ch.log.push({ k: s.k, ok, pt, q }); ch.i++; }
   if (!ok) { lost(g === '전설' ? '줄이 끊어졌어요… 전설이었을지도 몰라요!' : g === '희귀' ? '놓쳤어요… 예사롭지 않은 녀석이었어요!' : s.g === 'c' ? '놓쳤어요… 꽤 묵직한 녀석이었는데!' : '놓쳤어요. 물고기가 달아났어요'); return; }
   const o = rec(s.k), first = !o, top = !!o && q > o.q; joy = 1; burst(bob.x, bob.y, 60); set('land');
   if (!ch) { sv.col[s.k] = { q: Math.max(o ? o.q : 0, q), n: (o ? +o.n || 0 : 0) + 1 }; if (s.g !== 'L') sv.voy.fish.push({ k: s.k, q }); save(); ui(); }
@@ -91,7 +94,7 @@ function endFight() {
   } else setTimeout(() => reveal(s, sp, g, q, first, top), 420);
 }
 function lost(m) { if (!ch) { sv.voy.lost = (sv.voy.lost || 0) + 1; save(); } say(m); set('lost'); setTimeout(next, 1700); }
-function next() { joy = 0; if (ch && ch.i >= 15) { rankEnd(); return; } if (mode !== 'port') set('idle'); }
+function next() { joy = 0; if (ch && ch.i >= E.CH.n) { rankEnd(); return; } if (mode !== 'port') set('idle'); }
 
 // ── 정체 공개: 그림자 → 등급 → 이름 → 크기
 let rv = 0, rvDone = null;
@@ -125,16 +128,20 @@ function board() {
 $('tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; tabZ = +b.dataset.t; board(); $('bd').scrollTop = 0; };
 function port() {
   mode = 'port'; ch = null; cur = fight = null; ui(); const N = E.NAV[sv.nav]; $('mateI').src = navPic(sv.nav); $('mateI').alt = N.n;
-  $('talk').textContent = sv.done ? '오늘 항해는 여기까지예요. 내일 시세가 어떻게 바뀔까요?' : sv.voy ? (sv.voy.bait ? `항해를 이어서 할 수 있어요. 떡밥 ${sv.voy.bait}개, 물고기 ${sv.voy.fish.length}마리!` : '떡밥을 다 썼어요. 이제 무엇을 팔지 골라요!') : found().length < 4 ? '어떤 물고기가 사는지는 직접 낚아 봐야 알아요!' : '시세를 살펴보고 바다를 골라 주세요, 선장님!';
-  $('seas').innerHTML = `<h2>${ic('flag')}${sv.done ? '오늘 항해를 마쳤어요' : sv.voy ? '항해하는 중이에요' : '어디로 나갈까요?'}</h2><div id="map">` + [1, 2, 3].map((z) => { const s = sv.stat[z], f = found(z).filter((k) => E.SP[k].g !== 'L').sort((a, b) => sv.idx[b] - sv.idx[a]), n = KS.filter((k) => E.SP[k].z === z).length, here = sv.voy && sv.voy.sea === z, no = sv.done || (sv.voy && !here) || (here && !sv.voy.bait) || (!here && sv.gold < fee(z));
-    return `<div class="sea z${z} ${here ? 'here' : ''}"><img alt="" src="${seaPic(z)}"><div class="inf"><h3>${E.SPOTS[z].n} <em class="md m${z}">${E.MODE[z].n}</em></h3><p>출항료 <b>${fee(z) || '없음'}</b> · 어종 <b>${found(z).length}/${n}</b></p><p>${s ? `지난 항해 평균 <b>${Math.round(s.sum / s.n)}골드</b>` : '아직 나가 보지 않았어요'}</p><div class="chips">${f.slice(0, 3).map((k) => `<span>${E.SP[k].n} <i class="${sv.idx[k] > 104 ? 'up' : sv.idx[k] < 96 ? 'dn' : ''}">${sv.idx[k]}%</i></span>`).join('')}</div></div><button class="go" data-z="${z}" ${no ? 'disabled' : ''}>${here ? (sv.voy.bait ? '이어서 낚시' : '떡밥 없음') : '출항'}</button></div>`; }).join('') + (sv.done ? '<button class="go cta" id="bNext">다음 날 아침</button>' : !sv.voy ? '' : sv.voy.fish.length ? '<button class="go cta" id="bLoad">짐 싣고 판매하기</button>' : !sv.voy.bait ? '<button class="go cta" id="bEnd">오늘 항해 마치기</button>' : '') + '</div>';
+  $('talk').textContent = sv.done ? '오늘 항해는 여기까지예요. 내일 시세가 어떻게 바뀔까요?' : sv.voy ? (sv.voy.bait ? `떡밥 ${sv.voy.bait}개, 물고기 ${sv.voy.fish.length}마리! 다른 바다로 옮겨도 돼요.` : '떡밥을 다 썼어요. 이제 무엇을 팔지 골라요!') : found().length < 4 ? '어떤 물고기가 사는지는 직접 낚아 봐야 알아요!' : '시세를 살펴보고 바다를 골라 주세요, 선장님!';
+  $('seas').innerHTML = `<h2>${ic('flag')}${sv.done ? '오늘 항해를 마쳤어요' : sv.voy ? '항해하는 중이에요' : '어디로 나갈까요?'}</h2><div id="map">` + [1, 2, 3].map((z) => { const s = sv.stat[z], f = found(z).filter((k) => E.SP[k].g !== 'L').sort((a, b) => sv.idx[b] - sv.idx[a]), n = KS.filter((k) => E.SP[k].z === z).length, here = sv.voy && sv.voy.sea === z, no = sv.done || (sv.voy && !sv.voy.bait) || (!here && z > 1 && sv.gold < fee(z));
+    return `<div class="sea z${z} ${here ? 'here' : ''}"><img alt="" src="${seaPic(z)}"><div class="inf"><h3>${E.SPOTS[z].n} <em class="md m${z}">${E.MODE[z].n}</em></h3><p>출항료 <b>${fee(z) || '없음'}</b> · 어종 <b>${found(z).length}/${n}</b></p><p>${s ? `지난 항해 평균 <b>${Math.round(s.sum / s.n)}골드</b>` : '아직 나가 보지 않았어요'}</p><div class="chips">${f.slice(0, 3).map((k) => `<span>${E.SP[k].n} <i class="${sv.idx[k] > 104 ? 'up' : sv.idx[k] < 96 ? 'dn' : ''}">${sv.idx[k]}%</i></span>`).join('')}</div></div><button class="go" data-z="${z}" ${no ? 'disabled' : ''}>${sv.voy && !sv.voy.bait ? '떡밥 없음' : here ? '이어서 낚시' : sv.voy ? '옮겨 가기' : '출항'}</button></div>`; }).join('') + (sv.done ? '<button class="go cta" id="bNext">다음 날 아침</button>' : !sv.voy ? '' : sv.voy.fish.length ? '<button class="go cta" id="bLoad">짐 싣고 판매하기</button>' : !sv.voy.bait ? '<button class="go cta" id="bEnd">오늘 항해 마치기</button>' : '') + '</div>';
   if (!tabZ) tabZ = sv.voy ? sv.voy.sea : 1; $('news').innerHTML = news().slice(0, 2).map((n) => `<li>${n}</li>`).join(''); board();
   $('gN').textContent = N.n; $('gB').textContent = `${M.BOATS[sv.boat].n} ${cap() / 10}kg`; $('gR').textContent = E.RODS[sv.rod].n; $('gC').textContent = `${found().length}/${TOTAL}종`;
 }
 $('seas').onclick = (e) => {
   if (e.target.id === 'bNext') { nextDay(); return; } if (e.target.id === 'bLoad') { openPack(); return; } if (e.target.id === 'bEnd') { settle([]); return; } const b = e.target.closest('[data-z]'); if (!b || b.disabled) return; const z = +b.dataset.z;
-  if (!sv.voy) { sv.gold -= fee(z); sv.voy = { sea: z, bait: BAIT, fish: [], fee: fee(z), at: Date.now() }; tabZ = z; save(); } set('idle');
+  enter(z); set('idle');
 };
+function enter(z) {
+  if (!sv.voy) sv.voy = { sea: 0, bait: BAIT, fish: [], fee: 0, fees: {}, at: Date.now() }; const v = sv.voy; if (!v.fees) v.fees = { [v.sea]: v.fee };
+  if (v.sea !== z) { const p = Math.min(sv.gold, fee(z)); sv.gold -= p; v.fee += p; v.fees[z] = (v.fees[z] || 0) + p; v.sea = z; landed = true; } tabZ = z; save();
+}
 function nextDay() { // 본편에서는 매일 아침 한 번, 실제 우리 반의 판매 기록으로 계산한다
   const r = E.rng(seed()), sold = M.crowd(sv.idx, r); for (const k in sv.sold) sold[k] = (sold[k] || 0) + sv.sold[k];
   const n = M.next(sv.idx, sv.hot, sold, r); sv.prev = sv.idx; sv.idx = n.idx; sv.hot = n.hot; sv.day++; sv.done = false; sv.sold = {}; save(); port();
@@ -158,20 +165,27 @@ $('sorts').onclick = (e) => { const s = e.target.dataset.s; if (!s) return; if (
 $('pGrid').onclick = (e) => { armed = false; const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i, f = cargo(), w = f.filter((x) => sel.has(x.i)).reduce((a, x) => a + x.w, 0); if (sel.has(i)) sel.delete(i); else if (w + f[i].w > cap()) { $('pSum').textContent = '너무 무거워요!'; $('hold').firstChild.style.background = 'var(--coral)'; setTimeout(() => { $('hold').firstChild.style.background = ''; packUI(); }, 800); return; } else sel.add(i); const y = $('pack').scrollTop; packUI(); $('pack').scrollTop = y; };
 $('bSell').onclick = () => { if (sv.voy.bait > 0 && !armed) { armed = true; packUI(); return; } armed = false; const f = cargo().filter((x) => sel.has(x.i)); show('pack', 0); settle(f); };
 function settle(f) {
-  const all = cargo(), v = f.reduce((a, x) => a + x.v, 0), b = M.best(all, cap()), net = v - sv.voy.fee, z = sv.voy.sea, st = sv.stat[z] || { n: 0, sum: 0 }, rate = b.v ? Math.round(v / b.v * 100) : 100;
-  sv.gold += v; sv.stat[z] = { n: st.n + 1, sum: st.sum + net }; for (const x of f) sv.sold[x.k] = (sv.sold[x.k] || 0) + x.w;
+  const all = cargo(), v = f.reduce((a, x) => a + x.v, 0), b = M.best(all, cap()), net = v - sv.voy.fee, fees = sv.voy.fees || { [sv.voy.sea]: sv.voy.fee }, zs = Object.keys(fees).map(Number), rate = b.v ? Math.round(v / b.v * 100) : 100;
+  sv.gold += v; for (const z of zs) { const st = sv.stat[z] || { n: 0, sum: 0 }; sv.stat[z] = { n: st.n + 1, sum: st.sum + f.reduce((a, x) => a + (E.SP[x.k].z === z ? x.v : 0), 0) - fees[z] }; } // 바다별 성적은 그 바다에서 낚아 판 값으로 for (const x of f) sv.sold[x.k] = (sv.sold[x.k] || 0) + x.w;
   const by = {}; for (const x of f) { const o = by[x.k] = by[x.k] || { n: 0, v: 0, w: 0 }; o.n++; o.v += x.v; o.w += x.w; }
-  $('sBig').textContent = (net >= 0 ? '+' : '') + fmt(net) + '골드'; $('sList').innerHTML = Object.entries(by).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<div><span>${o.n}</span><span>${E.SP[k].n} ${kg(o.w)} · 시세 ${sv.idx[k]}%</span><b>${fmt(o.v)}</b></div>`).join('') + (sv.voy.fee ? `<div><span></span><span>출항료</span><b>-${sv.voy.fee}</b></div>` : '');
+  $('sBig').textContent = (net >= 0 ? '+' : '') + fmt(net) + '골드'; $('sList').innerHTML = Object.entries(by).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<div><span>${o.n}</span><span>${E.SP[k].n} ${kg(o.w)} · 시세 ${sv.idx[k]}%</span><b>${fmt(o.v)}</b></div>`).join('') + zs.filter((z) => fees[z]).map((z) => `<div><span></span><span>${E.SPOTS[z].n} 출항료</span><b>-${fees[z]}</b></div>`).join('');
   let why = '낚은 물고기가 없어 빈 배로 돌아왔어요.'; if (all.length) {
     const inn = new Set(f.map((x) => x.i)), per = (x) => x.v / (x.w / 10), out = all.filter((x) => !inn.has(x.i)).sort((a, b) => per(b) - per(a))[0], low = f.slice().sort((a, b) => per(a) - per(b))[0];
     why = `<b>짐 싣기 솜씨 ${rate}점.</b> ` + (rate >= 98 ? '더 비싸게 실을 방법이 거의 없는 완벽한 선택이에요!' : `가장 잘 실었다면 ${fmt(b.v)}골드를 벌 수 있었어요.` + (out && low && per(out) > per(low) * 1.05 ? ` 두고 온 ${jo(E.SP[out.k].n, '은', '는')} 1kg에 ${per(out).toFixed(1)}골드인데, 실은 ${jo(E.SP[low.k].n, '은', '는')} 1kg에 ${per(low).toFixed(1)}골드였어요.` : ' 남은 무게를 끝까지 채우는 조합을 찾아보세요.')); }
-  sv.log.push({ d: sv.day, z, n: all.length, lost: sv.voy.lost || 0, left: sv.voy.bait, w: f.reduce((a, x) => a + x.w, 0), net, rate, min: Math.round((Date.now() - (sv.voy.at || Date.now())) / 60000) }); $('sWhy').innerHTML = why; sv.voy = null; sv.done = true; save(); port(); show('sold', 1);
+  sv.log.push({ d: sv.day, z: zs[0], zs, rod: sv.rod, boat: sv.boat, n: all.length, lost: sv.voy.lost || 0, left: sv.voy.bait, w: f.reduce((a, x) => a + x.w, 0), net, rate, min: Math.round((Date.now() - (sv.voy.at || Date.now())) / 60000) }); $('sWhy').innerHTML = why; sv.voy = null; sv.done = true; save(); port(); show('sold', 1);
 }
 
 // ── 공인 도전
-function rankStart() { show('rank', 0); show('rEnd', 0); ch = { list: E.challenge(seed()), i: 0, total: 0, log: [] }; set('idle'); }
+let rz = 0; // 고른 바다
+function rankOpen() { rz = 0; $('rBest').textContent = sv.top ? `내 최고 기록: ${E.SPOTS[sv.top.z].n}에서 ${fmt(sv.top.pt)}점` : ''; rankSea(); show('rank', 1); }
+function rankSea() {
+  $('rSea').innerHTML = [1, 2, 3].map((z) => { const p = E.LIST && Object.keys(E.SP).filter((k) => E.SP[k].z === z).map(E.score); return `<button data-rz="${z}" aria-pressed="${z === rz}"><img alt="" src="${seaPic(z)}"><b>${E.SPOTS[z].n} <em class="md m${z}">${E.MODE[z].n}</em></b><span>한 마리 ${Math.min(...p)}~${Math.max(...p)}점</span></button>`; }).join('');
+  $('rGo').disabled = !rz; $('rGo').textContent = rz ? `${E.SPOTS[rz].n}에서 도전` : '바다를 고르세요';
+}
+$('rSea').onclick = (e) => { const b = e.target.closest('[data-rz]'); if (b) { rz = +b.dataset.rz; rankSea(); } };
+function rankStart() { if (!rz) return; show('rank', 0); show('rEnd', 0); ch = { z: rz, list: E.challenge(seed(), rz), i: 0, total: 0, log: [] }; set('idle'); }
 function rankEnd() {
-  const best = ch.total > sv.best; if (best) sv.best = ch.total; save(); $('rH').textContent = best ? '새 최고 기록!' : '도전을 마쳤어요'; $('rBig').textContent = fmt(ch.total) + '점';
+  const got = ch.log.filter((l) => l.ok), size = got.reduce((a, l) => a + l.q, 0), t = sv.top, best = !t || ch.total > t.pt || (ch.total === t.pt && size > t.size); if (best) sv.top = { pt: ch.total, size, z: ch.z }; save(); $('rH').textContent = best ? '새 최고 기록!' : '도전을 마쳤어요'; $('rBig').textContent = fmt(ch.total) + '점'; $('rSub').textContent = `${E.SPOTS[ch.z].n}에서 15번 가운데 ${got.length}마리를 낚았어요.`;
   $('rList').innerHTML = ch.log.map((l, i) => `<div><span>${i + 1}</span><span>${l.ok ? `${E.SP[l.k].n} ${cm(E.sizeOf(l.k, l.q))}` : '놓쳤어요'}</span><b>${l.ok ? fmt(l.pt) + '점' : '0점'}</b></div>`).join(''); port(); show('rEnd', 1);
 }
 
@@ -255,8 +269,8 @@ function frame() {
 let tab = 'rod';
 function shopUI() {
   const p = (n) => `+${n - 100}%`, G = `가진 골드 ${fmt(sv.gold)}.`;
-  if (tab === 'rod') { $('shH').textContent = '낚싯대 상점'; $('shP').textContent = `${G} 평소 항해에서만 쓰고, 공인 도전에서는 모두 참나무 낚싯대를 써요. 가격은 임시 값이에요.`; }
-  if (tab === 'boat') { $('shH').textContent = '조선소'; $('shP').textContent = `${G} 배가 클수록 물고기를 많이 실어요. 가격은 임시 값이에요.`; }
+  if (tab === 'rod') { $('shH').textContent = '낚싯대 상점'; $('shP').textContent = `${G} 평소 항해에서만 쓰고, 공인 도전에서는 모두 샛별 낚싯대를 써요.`; }
+  if (tab === 'boat') { $('shH').textContent = '조선소'; $('shP').textContent = `${G} 배가 클수록 물고기를 많이 실어요.`; }
   if (tab === 'nav') { $('shH').textContent = '항해사 고르기'; $('shP').textContent = sv.voy ? '지금은 항해하는 중이라 바꿀 수 없어요. 판매를 마친 뒤에 골라 주세요.' : '내가 가진 편린만 항해사로 태울 수 있어요. 공인 도전에는 능력이 적용되지 않아요.'; }
   const btn = (k, own, on, price) => `<button class="${own ? 'sub' : 'go'}" data-r="${k}" ${on || (!own && sv.gold < price) || (tab === 'nav' && sv.voy) ? 'disabled' : ''}>${on ? '사용 중' : own ? '고르기' : fmt(price) + ' 골드'}</button>`;
   if (tab === 'rod') $('rods').innerHTML = Object.entries(E.RODS).map(([k, r]) => { const t = []; if (r.ms) t.push(`버티는 시간 +${r.ms / 1000}초`); if (r.pull > 100) t.push(`당기는 힘 ${p(r.pull)}`); if (r.blue > 100) t.push(`파란 칸 ${p(r.blue)}`); if (r.yel > 100) t.push(`노란 칸 ${p(r.yel)}`); if (r.luck) t.push(`희귀 확률 +${r.luck / 10}%p`); if (r.leg) t.push(`전설 확률 +${r.leg / 10}%p`); if (r.big) t.push('큰 물고기'); return `<div class="rod gp ${sv.rod === k ? 'on' : ''}"><img alt="" src="${U(GI + 'rod-' + k + '.webp')}"><div><h3>${r.n}</h3><p>${k === 'oak' ? '모두가 처음부터 가진 낚싯대예요.' : r.d}</p><div class="tags">${t.map((x) => `<span>${x}</span>`).join('') || '<span>기본 능력</span>'}</div></div>${btn(k, sv.own.includes(k), sv.rod === k, r.price)}</div>`; }).join('');
@@ -266,10 +280,10 @@ function shopUI() {
 $('rods').onclick = (e) => { const k = e.target.dataset && e.target.dataset.r; if (!k) return;
   if (tab === 'nav') { if (hasNav(k) && !sv.voy) sv.nav = k; } else { const L = tab === 'rod' ? sv.own : sv.boats, D = tab === 'rod' ? E.RODS : M.BOATS; if (!L.includes(k)) { if (sv.gold < D[k].price) return; sv.gold -= D[k].price; L.push(k); } sv[tab] = k; } save(); shopUI(); port(); };
 function colUI() {
-  $('colT').textContent = `${TOTAL}종 가운데 ${found().length}종을 알아냈어요. 낚은 어종은 시세판에도 나타나요.`; $('one').textContent = '카드를 누르면 설명이 나와요.';
+  $('colT').textContent = `${TOTAL}종 가운데 ${found().length}종을 알아냈어요. 낚은 어종은 시세판에도 나타나요.`; $('one').textContent = '카드를 누르면 설명과 공인 도전 점수가 나와요.';
   $('cards').innerHTML = [1, 2, 3].map((z) => `<h3 class="zone">${E.SPOTS[z].n}</h3><div class="grid">` + KS.filter((k) => E.SP[k].z === z).map((k) => { const o = rec(k), s = E.SP[k]; return `<button class="fc ${o ? '' : 'no'} ${s.g}" data-k="${k}">${o && isBig(o.q) ? '<em>월척</em>' : ''}<img alt="" src="${thumb[k]}"><b>${o ? s.n : '???'}</b>${o ? `<strong>${cm(E.sizeOf(k, o.q))}</strong>${+o.n || 1}마리` : E.GRADE[s.g]}</button>`; }).join('') + '</div>').join('');
 }
-$('cards').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, s = E.SP[k]; $('one').textContent = rec(k) ? `${s.n}: ${s.d}${s.from ? ` (${s.from})` : ''}` : `${E.GRADE[s.g]} 등급이에요. ${E.SPOTS[s.z].n} 어딘가에 살아요.`; };
+$('cards').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k, s = E.SP[k]; $('one').textContent = rec(k) ? `${s.n}: ${s.d}${s.from ? ` (${s.from})` : ''} 난이도 ${E.hard(k)}, 공인 도전 ${E.score(k)}점.` : `${E.GRADE[s.g]} 등급이에요. ${E.SPOTS[s.z].n} 어딘가에 살아요.`; };
 
 // ── 입력
 cv.addEventListener('pointerdown', (e) => { if (e.button) return; try { cv.setPointerCapture(e.pointerId); } catch (x) {} press(); });
@@ -280,7 +294,7 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') release(); });
 const free = (f) => (e) => { e.currentTarget.blur(); f(); };
 $('bHome').onclick = free(goHome); $('bCol').onclick = free(() => { colUI(); show('col', 1); }); $('bHelp').onclick = free(() => show('help', 1));
 for (const [b, t] of [['bNav', 'nav'], ['bBoat', 'boat'], ['bRod', 'rod']]) $(b).onclick = free(() => { tab = t; shopUI(); show('shop', 1); });
-$('bRank').onclick = free(() => { $('rBest').textContent = sv.best ? `내 최고 기록 ${fmt(sv.best)}점` : ''; show('rank', 1); }); $('rGo').onclick = $('rAgain').onclick = free(rankStart);
+$('bRank').onclick = free(() => { rankOpen(); }); $('rGo').onclick = free(rankStart); $('rAgain').onclick = free(() => { show('rEnd', 0); rankOpen(); });
 for (const b of document.querySelectorAll('[data-x]')) b.onclick = free(() => { show(b.dataset.x, 0); sv.seen = 1; save(); });
 const tool = (i, f, m) => { $(i).onclick = () => { const r = f(); save(); $('tMsg').textContent = r || m; if (mode === 'port') port(); }; };
 tool('tGold', () => { sv.gold += 5000; }, '골드 5,000을 받았어요.'); tool('tReset', () => { sv = fresh(); tabZ = 0; fragUI(); logUI(); }, '처음 상태로 되돌렸어요.');
@@ -288,9 +302,9 @@ for (const b of document.querySelectorAll('[data-frag]')) b.onclick = () => { co
 function fragUI() { for (const b of document.querySelectorAll('[data-frag]')) { const on = sv.frag.includes(b.dataset.frag); b.setAttribute('aria-pressed', on); b.textContent = `${E.NAV[b.dataset.frag].n} 편린 ${on ? '있음' : '없음'}`; } } fragUI();
 // 도움말 제목을 다섯 번 누르면 선생님용 도구가 열린다 (학생에게는 보이지 않는다)
 let taps = 0; $('hT').onclick = () => { if (++taps >= 5) { show('tools', 1); $('tools').open = true; logUI(); } };
-function logUI() { const L = sv.log; $('tLog').innerHTML = L.length ? '<tr><th>날</th><th>바다</th><th>낚음/놓침</th><th>남긴 떡밥</th><th>적재</th><th>번 골드</th><th>싣기 솜씨</th><th>걸린 시간</th></tr>' + L.slice(-12).map((o) => `<tr><td>${o.d}</td><td>${E.SPOTS[o.z].n}</td><td>${o.n}/${o.lost}</td><td>${o.left}</td><td>${kg(o.w)}</td><td>${fmt(o.net)}</td><td>${o.rate}점</td><td>${o.min}분</td></tr>`).join('') : '<tr><td>아직 마친 항해가 없어요.</td></tr>'; $('tSum').textContent = L.length ? `평균 ${Math.round(L.reduce((a, o) => a + o.net, 0) / L.length)}골드, 어종 ${found().length}종, 공인 도전 최고 ${fmt(sv.best)}점` : ''; }
+function logUI() { const L = sv.log; $('tLog').innerHTML = L.length ? '<tr><th>날</th><th>바다</th><th>장비</th><th>낚음/놓침</th><th>남긴 떡밥</th><th>적재</th><th>번 골드</th><th>싣기 솜씨</th><th>걸린 시간</th></tr>' + L.slice(-12).map((o) => `<tr><td>${o.d}</td><td>${(o.zs || [o.z]).map((z) => E.SPOTS[z].n.slice(0, 2)).join(', ')}</td><td>${o.rod ? E.RODS[o.rod].n.split(' ')[0] + ', ' + M.BOATS[o.boat].n : ''}</td><td>${o.n}/${o.lost}</td><td>${o.left}</td><td>${kg(o.w)}</td><td>${fmt(o.net)}</td><td>${o.rate}점</td><td>${o.min}분</td></tr>`).join('') : '<tr><td>아직 마친 항해가 없어요.</td></tr>'; $('tSum').textContent = L.length ? `평균 ${Math.round(L.reduce((a, o) => a + o.net, 0) / L.length)}골드, 어종 ${found().length}종, 공인 도전 최고 ${fmt(sv.top ? sv.top.pt : 0)}점` : ''; }
 tool('tBook', () => { M.KEYS.forEach((k, i) => { if (i % 2 && !rec(k)) sv.col[k] = { q: 400, n: 1 }; }); }, '도감을 절반 채웠어요.');
-tool('tFill', () => { if (sv.done) return '오늘 항해를 이미 마쳤어요. 다음 날 아침을 누른 뒤 다시 해 주세요.'; if (!sv.voy) sv.voy = { sea: 2, bait: BAIT, fish: [], fee: fee(2), at: Date.now() }; while (sv.voy.bait > 0) { sv.voy.bait--; const x = E.cast(seed(), { spot: sv.voy.sea, rod: sv.rod, nav: sv.nav, power: 80 }).secret; if (x.g === 'L' || Math.random() > { a: .97, b: .88, c: .75, r: .45 }[x.g]) continue; sv.voy.fish.push({ k: x.k, q: x.q }); const o = rec(x.k); sv.col[x.k] = { q: Math.max(o ? o.q : 0, x.q), n: (o ? o.n : 0) + 1 }; } return '어창을 채웠어요. 항구에서 짐 싣고 판매하기를 눌러 보세요.'; });
+tool('tFill', () => { if (sv.done) return '오늘 항해를 이미 마쳤어요. 다음 날 아침을 누른 뒤 다시 해 주세요.'; if (!sv.voy) enter(2); while (sv.voy.bait > 0) { sv.voy.bait--; const x = E.cast(seed(), { spot: sv.voy.sea, rod: sv.rod, nav: sv.nav, power: 80 }).secret; if (x.g === 'L' || Math.random() > { a: .97, b: .88, c: .75, r: .45 }[x.g]) continue; sv.voy.fish.push({ k: x.k, q: x.q }); const o = rec(x.k); sv.col[x.k] = { q: Math.max(o ? o.q : 0, x.q), n: (o ? o.n : 0) + 1 }; } return '어창을 채웠어요. 항구에서 짐 싣고 판매하기를 눌러 보세요.'; });
 self.__f = { reveal, get mode() { return mode; }, get fight() { return fight; }, get ch() { return ch; }, get sv() { return sv; }, cargo, best: M.best, cap };
 port(); show('help', !sv.seen); frame();
 }

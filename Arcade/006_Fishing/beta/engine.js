@@ -61,12 +61,18 @@
   const SP = {}, POOL = {};
   for (const k in LIST) { const [c, n, lo, hi, d, from] = LIST[k]; SP[k] = { c, z: +c[0], g: c[1], n, cm: [lo, hi], d, from: from || '' }; (POOL[c] = POOL[c] || []).push(k); }
   const GRADE = { a: '일반', b: '일반', c: '일반', r: '희귀', L: '전설' };
-  const SPOTS = [null, { n: '햇살 연안', fee: 0 }, { n: '노을 바다', fee: 15 }, { n: '달빛 심해', fee: 25 }];
+  const SPOTS = [null, { n: '햇살 연안', fee: 10 }, { n: '노을 바다', fee: 30 }, { n: '달빛 심해', fee: 50 }];
 
-  // 급마다: 끌어와야 할 거리(cm), 바늘 빠르기(1틱에 가는 거리), 순위 도전 점수
+  // 어종별 힘(%): 끌어올 거리에 곱한다. 같은 급의 평균은 늘 100이라 바다의 난이도는 그대로다
+  const POW = {
+    jeong: 94, jeoneo: 100, jeon: 106, nol: 94, hak: 100, godeu: 106, gam: 94, dol: 100, dom: 106, clown: 92, butter: 96, gasi: 100, king: 104, gold: 108, munyo: 96, carp: 104,
+    bol: 94, jwi: 100, squid: 106, nong: 94, sam: 100, bang: 106, nub: 94, gal: 100, ray: 106, lion: 92, yeon: 96, hara: 100, sun: 104, hwang: 108, imugi: 96, isle: 104,
+    sbn: 94, ax: 100, angl: 106, pel: 94, jur: 100, oar: 106, magui: 94, mega: 100, giant: 106, barrel: 92, blob: 96, dumbo: 100, vamp: 104, pino: 108, kraken: 96, kun: 104 };
+
+  // 급마다: 끌어와야 할 거리(cm), 바늘 빠르기(1틱에 가는 거리)
   const CLS = {
-    a: { dist: 120, sp: 78, pts: 100 }, b: { dist: 175, sp: 86, pts: 150 }, c: { dist: 240, sp: 94, pts: 200 },
-    r: { dist: 340, sp: 100, pts: 400 }, L: { dist: 460, sp: 106, pts: 1000 },
+    a: { dist: 120, sp: 78 }, b: { dist: 175, sp: 86 }, c: { dist: 240, sp: 94 },
+    r: { dist: 340, sp: 100 }, L: { dist: 460, sp: 106 },
   };
   // 바다별 난이도. sp 바늘 빠르기(%), dist 거리(%), blue·yel 칸 넓이(%), life 칸이 머무는 시간(%), miss 빗나갈 때 잃는 틱,
   // dy·db 노란·파란 칸이 1틱에 움직이는 거리, react 입질에 반응할 시간(ms), fake 헛입질 최대 횟수, com 일반 물고기 방해 [종류 수, 첫 시각, 간격], rare·leg 희귀·전설 방해
@@ -79,9 +85,9 @@
 
   // 낚싯대: ms 버티는 시간, pull 당기는 힘(%), blue·yel 칸 넓이(%), luck 희귀 확률 가산(천분율), leg 전설 가산(천분율), big 큰 크기
   const RODS = {
-    oak:   { n: '참나무 낚싯대', price: 0,    ms: 0,    pull: 100, blue: 100, yel: 100, luck: 0,  leg: 0,  big: 0, d: '모두가 처음부터 가진 낚싯대. 순위 도전에서도 이것만 써요.' },
-    wind:  { n: '강바람 낚싯대', price: 500,  ms: 5000, pull: 100, blue: 125, yel: 100, luck: 0,  leg: 0,  big: 0, d: '오래 버티고 파란 칸이 넓어 실수를 만회하기 쉬워요.' },
-    star:  { n: '샛별 낚싯대',   price: 1500, ms: 2000, pull: 118, blue: 100, yel: 165, luck: 20, leg: 0,  big: 0, d: '노란 칸이 아주 넓어요. 노란 칸을 노리는 실력파에게 좋아요.' },
+    oak:   { n: '참나무 낚싯대', price: 0,    ms: 0,    pull: 100, blue: 100, yel: 100, luck: 0,  leg: 0,  big: 0, d: '모두가 처음부터 가진 낚싯대예요.' },
+    wind:  { n: '강바람 낚싯대', price: 1000, ms: 5000, pull: 100, blue: 125, yel: 100, luck: 0,  leg: 0,  big: 0, d: '오래 버티고 파란 칸이 넓어 실수를 만회하기 쉬워요.' },
+    star:  { n: '샛별 낚싯대',   price: 1250, ms: 2000, pull: 118, blue: 100, yel: 165, luck: 20, leg: 0,  big: 0, d: '노란 칸이 아주 넓어요. 노란 칸을 노리는 실력파에게 좋아요.' },
     moon:  { n: '월광 낚싯대',   price: 3000, ms: 3000, pull: 112, blue: 115, yel: 125, luck: 90, leg: 20, big: 1, d: '희귀와 전설이 더 자주 찾아오고, 큰 물고기가 잘 걸려요.' },
     king:  { n: '용왕의 낚싯대', price: 6000, ms: 5000, pull: 126, blue: 125, yel: 155, luck: 90, leg: 30, big: 1, d: '모든 능력이 뛰어난 꿈의 낚싯대예요.' },
   };
@@ -106,10 +112,10 @@
 
   // 던지는 순간 정해지는 것: 어떤 물고기인가(secret), 어떻게 저항하는가(fight)
   function cast(seed, o) { // o: { spot, rod, nav, power 0~100, grade? }
-    const r = rng(seed), rod = RODS[o.rod], nav = NAV[o.nav || 'crew'], z = o.spot; let g = o.grade;
+    const r = rng(seed), rod = RODS[o.rod], nav = NAV[o.nav || 'crew'], z = o.spot; let g = o.grade; // k·g를 주면 그 어종·등급으로 (시험용)
     const u = r(1000), v = r(100);
     if (!g) g = u < ODDS.leg + rod.leg + nav.leg ? 'L' : u < ODDS.leg + rod.leg + nav.leg + ODDS.rare + rod.luck + nav.luck ? 'r' : v < 42 ? 'a' : v < 75 ? 'b' : 'c';
-    const pool = POOL[z + g], k = pool[r(pool.length)], s = SP[k];
+    const pool = POOL[z + g], kr = pool[r(pool.length)], k = o.k || kr;
     // 크기: 세게 던질수록, 좋은 낚싯대일수록 큰 쪽으로 (0~1000)
     let q = idiv(r(1001) + r(1001), 2); const tries = (o.power >= 90 ? 1 : 0) + rod.big;
     for (let i = 0; i < tries; i++) q = Math.max(q, idiv(r(1001) + r(1001), 2));
@@ -123,7 +129,7 @@
     }
     return {
       secret: { k, q, g }, wait: 900 + r(1700) - nav.wait, fakes: r(M.fake + 1),
-      fight: { seed: r(2147483647) + 1, rod: o.rod, nav: o.nav || 'crew', z, dist: idiv(CLS[g].dist * M.dist, 100), sp: idiv(CLS[g].sp * M.sp, 100), sk },
+      fight: { seed: r(2147483647) + 1, rod: o.rod, nav: o.nav || 'crew', z, dist: idiv(CLS[g].dist * M.dist * POW[k], 10000), sp: idiv(CLS[g].sp * M.sp, 100), sk },
     };
   }
 
@@ -176,17 +182,14 @@
   const finalQ = (q, s, ranked) => (ranked ? skill(s) : idiv(q * 7 + skill(s) * 3, 10));
   const sizeOf = (k, q) => SP[k].cm[0] + idiv((SP[k].cm[1] - SP[k].cm[0]) * q, 1000);
 
-  // 공인 도전: 15마리. 등급 구성은 모두 같고(일반 11, 희귀 3, 전설 1) 순서만 다르다
-  function challenge(seed) {
-    const r = rng(seed), out = [];
-    for (const [z, gs] of [[1, ['a', 'b', 'c', 'r', 'L']], [2, ['a', 'b', 'c', 'c', 'r']], [3, ['a', 'b', 'b', 'c', 'r']]]) {
-      const a = gs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = r(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; }
-      for (const g of a) out.push({ spot: z, grade: g, seed: r(2147483647) + 1 });
-    }
-    return out;
-  }
-  const score = (g, q) => idiv(CLS[g].pts * (700 + idiv(q * 6, 10)), 1000); // 희귀도 점수 × 크기 배율(0.7~1.3)
+  // 공인 도전: 바다 한 곳을 골라 떡밥 15개. 모두 샛별 낚싯대. 낚은 어종의 점수를 더한다 (같으면 크기 솜씨로 가른다)
+  const CH = { n: 15, rod: 'star' };
+  // 어종별 [난이도 0~100, 점수]. 난이도는 샛별 낚싯대로 네 가지 실력의 모의 낚시를 돌려 잰 값(놓친 비율 + 걸린 시간)
+  // 점수 기준: 나타날 확률로 본 기댓값이 햇살 100, 노을 150, 심해 500 → 햇살 15마리 = 노을 10마리 = 심해 3마리
+  const SCORE = { jeong: [6, 52], jeon: [6, 53], jeoneo: [6, 53], bol: [14, 63], squid: [14, 64], jwi: [14, 64], nol: [8, 66], hak: [8, 72], godeu: [9, 78], gam: [10, 93], dol: [11, 98], nong: [21, 99], dom: [11, 104], sam: [22, 108], bang: [23, 116], nub: [30, 155], clown: [17, 165], gal: [32, 167], butter: [17, 172], ray: [33, 178], gasi: [18, 179], king: [18, 185], gold: [19, 192], lion: [46, 260], sbn: [33, 265], yeon: [47, 271], munyo: [26, 280], hara: [49, 281], ax: [36, 290], sun: [50, 292], hwang: [52, 303], carp: [28, 313], angl: [38, 315], imugi: [63, 382], pel: [47, 400], isle: [66, 407], jur: [49, 430], oar: [52, 455], magui: [61, 560], mega: [64, 585], giant: [67, 615], barrel: [78, 740], blob: [79, 755], dumbo: [80, 770], vamp: [82, 785], pino: [83, 800], kraken: [90, 885], kun: [92, 910] };
+  function challenge(seed, z) { const r = rng(seed), out = []; for (let i = 0; i < CH.n; i++) out.push({ spot: z, seed: r(2147483647) + 1 }); return out; }
+  const score = (k) => SCORE[k][1], hard = (k) => SCORE[k][0];
 
-  const api = { G, TICK, LIST, SP, POOL, GRADE, MODE, SPOTS, CLS, RODS, NAV, ODDS, SKN, BASE, rng, cast, start, advance, tap, replay, pos, blueNow, active, left, challenge, score, skill, finalQ, sizeOf, idiv };
+  const api = { G, TICK, LIST, POW, SP, POOL, GRADE, MODE, SPOTS, CLS, RODS, NAV, ODDS, SKN, BASE, rng, cast, start, advance, tap, replay, pos, blueNow, active, left, CH, SCORE, hard, challenge, score, skill, finalQ, sizeOf, idiv };
   if (typeof module !== 'undefined') module.exports = api; else root.Fish = api;
 })(typeof self !== 'undefined' ? self : this);
