@@ -70,9 +70,10 @@ function release() {
   if (!ch) { sv.voy.bait--; save(); } set('fly'); say(power >= 90 ? '완벽한 던지기!' : '');
 }
 const pw = (ms) => { const u = (ms / 700) % 2; return Math.round((u < 1 ? u : 2 - u) * 100); };
+// 누름은 마지막으로 그린 화면(fight.tick)을 기준으로 판정한다. 느린 컴퓨터에서도 보이는 대로 맞는다
 const now10 = () => Math.floor((performance.now() - fight.t0) / 10);
 function strike() {
-  const r = E.tap(fight, now10()), G = gauge(), nx = G.x + E.pos(fight) / E.G * G.w; if (r === 'cool') return;
+  const r = E.tap(fight, fight.tick), G = gauge(), nx = G.x + E.pos(fight) / E.G * G.w; if (r === 'cool') return;
   if (r === 'yellow' || r === 'blue') { tug = r === 'yellow' ? 1 : .6; flash = r === 'yellow' ? 1 : .5; float((r === 'yellow' ? '강하게! ' : '') + '-' + Math.round(fight.amt / 10) + 'cm', nx, G.y - 150, r === 'yellow' ? '#ffd23f' : '#d8f3ff', r === 'yellow'); burst(bob.x, bob.y, r === 'yellow' ? 18 : 8); if (fight.combo >= 3) fx = fx.filter((p) => !p.s.endsWith('연속!')), float(fight.combo + '연속!', G.x + G.w / 2, G.y - 200, '#fff'); }
   else if (r === 'miss') { shake = 8; float('빗나감! 시간 감소', nx, G.y - 150, '#ffb3a3'); } else if (r === 'block') { shake = 6; float('조개에 막혔어요', nx, G.y - 150, '#fff'); } else if (r === 'ice') { shake = 4; const k = E.active(fight, 'ice'); float(k ? '얼음을 깨요!' : '깨졌어요!', nx, G.y - 150, '#c9f2ff'); }
 }

@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   const idiv = (a, b) => Math.trunc(a / b);
+  const GRACE = 2, PAD = 40; // 판정 여유: 0.02초, 게이지의 0.4%
   const G = 10000, TICK = 10; // 게이지 길이, 1틱 = 10ms
 
   // [구역+급, 이름, 최소·최대 크기(0.1cm), 한 줄 설명, 이야기 출처, 전설]
@@ -70,9 +71,9 @@
   // 바다별 난이도. sp 바늘 빠르기(%), dist 거리(%), blue·yel 칸 넓이(%), life 칸이 머무는 시간(%), miss 빗나갈 때 잃는 틱,
   // dy·db 노란·파란 칸이 1틱에 움직이는 거리, react 입질에 반응할 시간(ms), fake 헛입질 최대 횟수, com 일반 물고기 방해 [종류 수, 첫 시각, 간격], rare·leg 희귀·전설 방해
   const MODE = [null,
-    { n: '이지',     sp: 100, dist: 100, blue: 100, yel: 100, life: 100, miss: 80,  dy: 0,  db: 0, react: 1500, fake: 1, com: null,         rare: [2, 300, 560], leg: [4, 230, 430] },
-    { n: '하드',     sp: 130, dist: 120, blue: 80,  yel: 84,  life: 88,  miss: 110, dy: 9,  db: 0, react: 1100, fake: 2, com: [1, 380, 640], rare: [3, 240, 460], leg: [5, 200, 400] },
-    { n: '익스트림', sp: 156, dist: 128, blue: 68,  yel: 74,  life: 80,  miss: 130, dy: 15, db: 8, react: 850,  fake: 3, com: [2, 260, 500], rare: [4, 200, 400], leg: [5, 160, 380] },
+    { n: '이지',     sp: 92,  dist: 100, blue: 115, yel: 170, life: 100, miss: 80,  dy: 0,  db: 0, react: 1500, fake: 1, com: null,         rare: [2, 300, 560], leg: [4, 230, 430] },
+    { n: '하드',     sp: 130, dist: 120, blue: 80,  yel: 100,  life: 88,  miss: 110, dy: 9,  db: 0, react: 1300, fake: 2, com: [1, 380, 640], rare: [3, 240, 460], leg: [5, 200, 400] },
+    { n: '익스트림', sp: 156, dist: 128, blue: 68,  yel: 62,  life: 80,  miss: 130, dy: 15, db: 8, react: 1100,  fake: 3, com: [2, 260, 500], rare: [4, 200, 400], leg: [5, 160, 380] },
   ];
   const BASE = { ms: 21000, pull: 26, blue: 1900, yel: 620, blueLife: 520, yelLife: 650, miss: 80, vanish: 60, cool: 12, combo: 10, comboMax: 5 };
 
@@ -157,9 +158,11 @@
     advance(s, tick); if (s.over || s.tick - s.last < BASE.cool) return 'cool';
     s.last = s.tick; s.log.push(tick);
     const ice = active(s, 'ice'); if (ice) { ice.tap++; return 'ice'; }
-    const p = pos(s), clam = active(s, 'clam');
-    if (clam && clam.x.some((x) => p >= x && p <= x + 850)) { s.lost += idiv(s.miss, 2); s.combo = 0; return 'block'; }
-    const b = blueNow(s), y = s.yel, inY = p >= y.x && p <= y.x + y.w0, inB = p >= b.x && p <= b.x + b.w;
+    // 너그러운 판정: 화면과 입력이 늦는 만큼(최대 GRACE틱 전까지) 바늘이 지나온 자리도 인정하고, 칸 양옆에 PAD만큼 여유를 준다
+    const p = pos(s), clam = active(s, 'clam'), shut = (q) => clam && clam.x.some((x) => q >= x && q <= x + 850), v = active(s, 'swirl') ? idiv(s.f.sp * 180, 100) : s.f.sp;
+    const b = blueNow(s), y = s.yel; let inY = false, inB = false;
+    for (let i = 0; i <= GRACE; i++) { const h = (s.ph - v * i + 4 * G) % (2 * G), q = h <= G ? h : 2 * G - h; if (shut(q)) continue; if (q >= y.x - PAD && q <= y.x + y.w0 + PAD) inY = true; if (b.w > 0 && q >= b.x - PAD && q <= b.x + b.w + PAD) inB = true; }
+    if (!inY && !inB && shut(p)) { s.lost += idiv(s.miss, 2); s.combo = 0; return 'block'; }
     if (!inY && !inB) { s.lost += s.miss; s.combo = 0; if (left(s) <= 0) s.over = 'TIME'; return 'miss'; }
     const amt = idiv(s.pull * (inY ? 2 : 1) * (100 + BASE.combo * Math.min(s.combo, BASE.comboMax)), 100);
     s.left10 = Math.max(0, s.left10 - amt); s.amt = amt; s.combo++; s.hits++; if (inY) s.yh++;
